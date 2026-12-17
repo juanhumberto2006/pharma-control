@@ -53,10 +53,10 @@ return new class extends Migration
         Schema::create('cash_register_movements', function (Blueprint $table) {
             $table->id();
             $table->foreignId('cash_register_id')->constrained()->cascadeOnDelete();
-            $table->enum('tipo', ['apertura', 'cierre', 'ingreso_efectivo', 'retiro_efectivo', 'venta']);
+            $table->enum('tipo', ['apertura', 'cierre', 'ingreso_efectivo', 'retiro_efectivo', 'venta', 'anulacion']);
             $table->decimal('monto', 12, 2);
             $table->text('descripcion')->nullable();
-            $table->foreignId('usuario_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('usuario_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('referencia_id')->nullable();
             $table->timestamps();
         });

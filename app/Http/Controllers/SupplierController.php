@@ -50,6 +50,7 @@ class SupplierController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $validated['is_active'] = $request->boolean('is_active');
         $supplier->update($validated);
 
         return redirect()->route('suppliers.index')->with('success', __('messages.supplier_updated'));

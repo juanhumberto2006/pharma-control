@@ -30,6 +30,8 @@ class CashRegister extends Model
         'closed_at',
         'conteo_efectivo_cierre',
         'difference',
+        'expected_amount',
+        'closing_amount',
         'observaciones_cierre',
     ];
 
@@ -137,14 +139,13 @@ class CashRegister extends Model
             'observaciones_cierre' => null,
         ]);
 
-        // Omitir movimiento de caja temporalmente
-        // CashRegisterMovement::create([
-        //     'cash_register_id' => $this->id,
-        //     'tipo' => 'apertura',
-        //     'monto' => $montoInicial,
-        //     'descripcion' => 'Apertura de caja con monto inicial',
-        //     'usuario_id' => $user->id,
-        // ]);
+        CashRegisterMovement::create([
+            'cash_register_id' => $this->id,
+            'tipo' => CashRegisterMovement::TIPO_APERTURA,
+            'monto' => $montoInicial,
+            'descripcion' => 'Apertura de caja con monto inicial',
+            'usuario_id' => $user->id,
+        ]);
     }
 
     public function cerrar(User $user, float $conteoEfectivo, ?string $observaciones = null): void
@@ -154,6 +155,8 @@ class CashRegister extends Model
 
         $this->update([
             'estado' => self::ESTADO_CERRADA,
+            'expected_amount' => $efectivoEsperado,
+            'closing_amount' => $conteoEfectivo,
             'cerrada_por' => $user->id,
             'closed_at' => now(),
             'conteo_efectivo_cierre' => $conteoEfectivo,
@@ -161,14 +164,13 @@ class CashRegister extends Model
             'observaciones_cierre' => $observaciones,
         ]);
 
-        // Omitir movimiento de caja temporalmente hasta resolver el problema de foreign key
-        // CashRegisterMovement::create([
-        //     'cash_register_id' => $this->id,
-        //     'tipo' => 'cierre',
-        //     'monto' => $conteoEfectivo,
-        //     'descripcion' => 'Cierre de caja. Diferencia: ' . number_format($diferencia, 0, ',', '.'),
-        //     'usuario_id' => $user->id,
-        // ]);
+        CashRegisterMovement::create([
+            'cash_register_id' => $this->id,
+            'tipo' => CashRegisterMovement::TIPO_CIERRE,
+            'monto' => $conteoEfectivo,
+            'descripcion' => 'Cierre de caja. Diferencia: ' . number_format($diferencia, 0, ',', '.'),
+            'usuario_id' => $user->id,
+        ]);
     }
 
     public function registrarVenta(Sale $sale): void
@@ -184,14 +186,40 @@ class CashRegister extends Model
         $this->increment('total_tarjeta', $tarjeta);
         $this->increment('total_transferencia', $transferencia);
 
-        // Omitir movimiento de caja temporalmente
-        // CashRegisterMovement::create([
-        //     'cash_register_id' => $this->id,
-        //     'tipo' => 'venta',
-        //     'monto' => $sale->total,
-        //     'descripcion' => 'Venta #' . $sale->sale_number,
-        //     'usuario_id' => $sale->user_id,
-        //     'referencia_id' => $sale->id,
-        // ]);
+        CashRegisterMovement::create([
+            'cash_register_id' => $this->id,
+            'tipo' => CashRegisterMovement::TIPO_VENTA,
+            'monto' => $sale->total,
+            'descripcion' => 'Venta #' . $sale->sale_number,
+            'usuario_id' => $sale->user_id,
+            'referencia_id' => $sale->id,
+        ]);
+    }
+
+    /**
+     * Descuenta de los totales de la caja una venta anulada.
+     */
+    public function registrarAnulacion(Sale $sale, User $user): void
+    {
+        $campo = match ($sale->payment_method) {
+            'efectivo' => 'total_efectivo',
+            'tarjeta' => 'total_tarjeta',
+            'transferencia' => 'total_transferencia',
+            default => null,
+        };
+
+        $this->decrement('total_ventas', $sale->total);
+        if ($campo) {
+            $this->decrement($campo, $sale->total);
+        }
+
+        CashRegisterMovement::create([
+            'cash_register_id' => $this->id,
+            'tipo' => CashRegisterMovement::TIPO_ANULACION,
+            'monto' => $sale->total,
+            'descripcion' => 'Anulación venta #' . $sale->sale_number,
+            'usuario_id' => $user->id,
+            'referencia_id' => $sale->id,
+        ]);
     }
 }

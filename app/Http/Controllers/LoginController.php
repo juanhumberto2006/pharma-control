@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\CashRegister;
 
 class LoginController extends Controller
 {
@@ -25,7 +24,13 @@ class LoginController extends Controller
 
         $loginField = filter_var($credentials['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'employee_id';
 
-        if (Auth::attempt([$loginField => $credentials['login'], 'password' => $credentials['password']], $request->boolean('remember'))) {
+        $attempt = [
+            $loginField => $credentials['login'],
+            'password' => $credentials['password'],
+            'is_active' => true,
+        ];
+
+        if (Auth::attempt($attempt, $request->boolean('remember'))) {
             $request->session()->regenerate();
             return $this->redirectToDashboard();
         }
@@ -41,6 +46,11 @@ class LoginController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         return redirect()->route('login');
+    }
+
+    public function home()
+    {
+        return $this->redirectToDashboard();
     }
 
     private function redirectToDashboard()

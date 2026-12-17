@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\WasteRecord;
 use App\Models\Batch;
+use App\Models\InventoryMovement;
 use Illuminate\Http\Request;
 
 class WasteRecordController extends Controller
@@ -34,10 +35,12 @@ class WasteRecordController extends Controller
         ]);
 
         $batch = Batch::findOrFail($request->batch_id);
-        
+
         if ($batch->current_stock < $request->quantity) {
-            return back()->with('error', 'La cantidad excede el stock disponible.');
+            return back()->withInput()->with('error', 'La cantidad excede el stock disponible.');
         }
+
+        $previous = $batch->current_stock;
 
         WasteRecord::create([
             'product_id' => $batch->product_id,
@@ -46,23 +49,27 @@ class WasteRecordController extends Controller
             'reason' => $request->reason,
             'description' => $request->description,
             'user_id' => auth()->id(),
-            'authorized_by' => $request->filled('authorized_by') ? $request->authorized_by : null,
+            'authorized_by' => auth()->user()->isCajero() ? null : auth()->id(),
         ]);
 
         $batch->decrement('current_stock', $request->quantity);
 
-        return redirect()->route('waste-records.index')->with('success', 'Merma registrada correctamente.');
-    }
+        InventoryMovement::record(
+            $batch->product_id,
+            $batch->id,
+            'merma',
+            $previous,
+            (int) $request->quantity,
+            $previous - (int) $request->quantity,
+            'Merma: ' . $request->reason
+        );
 
-    public function show(WasteRecord $wasteRecord)
-    {
-        $wasteRecord->load(['product', 'batch', 'user', 'authorizedBy']);
-        return view('waste-records.show', compact('wasteRecord'));
+        return redirect()->route('waste-records.index')->with('success', 'Merma registrada correctamente.');
     }
 
     public function destroy(WasteRecord $wasteRecord)
     {
-        $wasteRecord->batch->increment('current_stock', $wasteRecord->quantity);
+        $wasteRecord->batch?->increment('current_stock', $wasteRecord->quantity);
         $wasteRecord->delete();
 
         return back()->with('success', 'Registro de merma eliminado.');

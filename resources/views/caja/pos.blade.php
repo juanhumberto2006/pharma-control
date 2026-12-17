@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Mi Caja - Pharma Control')
-@section('page-title', 'CAJA ' . strtoupper($caja->nombre))
+@section('page-title', strtoupper($caja->nombre))
 @section('page-subtitle', $caja->usuarioAsignado?->name ?? '')
 
 @section('content')
@@ -95,7 +95,7 @@
                                 </span>
                             </td>
                             <td class="px-4 py-3">
-                                <button onclick="addToCart({{ $product->id }}, {{ $batch->id }}, '{{ addslashes($product->name) }}', '{{ $batch->batch_number }}', {{ $product->unit_price }}, {{ $batch->current_stock }}, {{ $batch->days_to_expiry }})" class="px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded hover:bg-green-700 transition-colors">
+                                <button onclick="addToCart({{ $product->id }}, {{ $batch->id }}, {{ Js::from($product->name) }}, {{ Js::from($batch->batch_number) }}, {{ (float) $product->unit_price }}, {{ $batch->current_stock }}, {{ $batch->days_to_expiry }})" class="px-3 py-1.5 bg-green-600 text-white text-xs font-medium rounded hover:bg-green-700 transition-colors">
                                     + Agregar
                                 </button>
                             </td>
@@ -339,8 +339,9 @@ function processSale() {
     }
     
     // Confirmar antes de procesar
-    const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
-    const confirmSale = confirm('Confirmar venta por $' + total.toLocaleString() + '?');
+    const subtotal = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const total = subtotal + Math.round(subtotal * 0.19);
+    const confirmSale = confirm('¿Confirmar venta por $' + total.toLocaleString() + ' (IVA incluido)?');
     if (!confirmSale) return;
     
     const paymentMethod = document.querySelector('input[name="payment"]:checked').value;

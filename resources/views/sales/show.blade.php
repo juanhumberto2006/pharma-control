@@ -109,7 +109,7 @@
             </svg>
             {{ __('messages.sale_print') }}
         </a>
-        @if($sale->status === 'completada')
+        @if($sale->status === 'completada' && !auth()->user()->isCajero())
         <form method="POST" action="{{ route('sales.cancel', $sale) }}" onsubmit="return confirm('{{ __('messages.sale_confirm_cancel') }}')" class="inline">
             @csrf
             <button type="submit" class="px-5 py-2.5 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors text-sm flex items-center gap-2">
@@ -120,7 +120,7 @@
             </button>
         </form>
         @endif
-        <a href="{{ route('reports.index') }}" class="px-5 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors text-sm">{{ __('messages.sale_back') }}</a>
+        <a href="{{ route('sales.index') }}" class="px-5 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors text-sm">{{ __('messages.sale_back') }}</a>
     </div>
 </div>
 @endsection

@@ -1,58 +1,143 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Pharma Control
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Sistema ERP/POS para farmacias y droguerías: inventario por lotes con control de
+vencimientos (FEFO), punto de venta con cajas, compras a proveedores, pacientes y
+recetas, mermas, alertas y reportes de ventas, rentabilidad y análisis ABC.
 
-## About Laravel
+Construido con Laravel 13, PHP 8.3, Tailwind CSS 4 y Vite.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requisitos
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP 8.3 o superior con las extensiones `pdo_sqlite` (o `pdo_mysql`), `mbstring`, `xml`, `zip`, `gd`
+- Composer 2
+- Node.js 20 o superior y npm
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalación rápida
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+```bash
+cp .env.example .env
+```
 
-## Contributing
+```bash
+php artisan key:generate
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+touch database/database.sqlite
+```
 
-## Code of Conduct
+```bash
+php artisan migrate --seed
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+npm install
+```
 
-## Security Vulnerabilities
+```bash
+npm run build
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+php artisan serve
+```
 
-## License
+Abrir <http://localhost:8000>.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Usuarios de demostración
+
+Los crea `php artisan migrate --seed`. La contraseña de todos es `password`.
+Se puede iniciar sesión con el correo o con el código de empleado.
+
+| Rol           | Correo                           | Código   |
+|---------------|----------------------------------|----------|
+| Administrador | admin@pharmacontrol.com          | PC-00001 |
+| Farmacéutico  | sarah.connor@pharmacontrol.com   | PC-00002 |
+| Cajero        | maria.cajera@pharmacontrol.com   | PC-00005 |
+
+**Antes de entregar a un cliente:** cambie estas contraseñas o instale sin datos de
+prueba (`php artisan migrate` sin `--seed`) y cree el administrador con
+`php artisan tinker`.
+
+## Roles
+
+| Módulo                                   | Admin | Farmacéutico | Cajero |
+|------------------------------------------|:-----:|:------------:|:------:|
+| Punto de venta (requiere caja abierta)   |  ✔    |      ✔       |   ✔    |
+| Inventario, lotes, pacientes, recetas    |  ✔    |      ✔       |        |
+| Alertas, mermas, anular ventas           |  ✔    |      ✔       |        |
+| Reporte de ventas y vencimientos         |  ✔    |      ✔       |        |
+| Cajas, compras, proveedores, categorías  |  ✔    |              |        |
+| Usuarios, ajustes de inventario          |  ✔    |              |        |
+| Rentabilidad y análisis ABC              |  ✔    |              |        |
+
+## Flujo de caja
+
+1. El administrador crea la caja en **Caja** y la asigna a un usuario.
+2. El administrador la **abre** con el monto inicial en efectivo.
+3. El usuario asignado vende desde **POS - Ventas**. Cada venta descuenta stock
+   del lote elegido y se registra en los totales de la caja.
+4. Al final del turno el administrador la **cierra** indicando el efectivo contado;
+   el sistema calcula la diferencia.
+
+Las ventas se pueden anular (admin o farmacéutico): el stock vuelve al lote y, si
+la caja sigue abierta, se descuenta de sus totales.
+
+## Alertas automáticas
+
+Los comandos `alerts:check-expirations` y `alerts:check-stock` generan alertas de
+vencimiento y de stock bajo. Están programados a diario (06:00 y 06:30). Para que
+corran en producción, agregue al cron del servidor:
+
+```
+* * * * * cd /ruta/al/proyecto && php artisan schedule:run >> /dev/null 2>&1
+```
+
+## Puesta en producción
+
+En `.env`:
+
+```
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://su-dominio.com
+APP_TIMEZONE=America/Bogota
+```
+
+Para MySQL cambie `DB_CONNECTION=mysql` y complete `DB_HOST`, `DB_DATABASE`,
+`DB_USERNAME` y `DB_PASSWORD`. Luego:
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+```bash
+php artisan migrate --force
+```
+
+```bash
+npm ci && npm run build
+```
+
+```bash
+php artisan config:cache && php artisan route:cache && php artisan view:cache
+```
+
+```bash
+php artisan storage:link
+```
+
+El servidor web debe apuntar a la carpeta `public/`.
+
+## Pruebas
+
+```bash
+php artisan test
+```
+
+Incluye una prueba que abre todas las pantallas con cada rol y pruebas del flujo
+completo de caja, ventas, anulaciones, compras, mermas y ajustes.

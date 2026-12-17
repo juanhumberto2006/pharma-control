@@ -13,7 +13,7 @@ class Batch extends Model
     protected $fillable = [
         'batch_number', 'product_id', 'supplier_id', 'quantity', 'current_stock',
         'expiration_date', 'manufacture_date', 'purchase_price', 'is_verified',
-        'verified_by', 'verified_at',
+        'verified_by', 'verified_at', 'purchase_order_id',
     ];
 
     protected $casts = [
@@ -34,6 +34,11 @@ class Batch extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    public function purchaseOrder(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseOrder::class);
     }
 
     public function verifiedBy(): BelongsTo

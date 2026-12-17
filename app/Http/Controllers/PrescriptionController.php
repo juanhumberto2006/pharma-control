@@ -55,7 +55,7 @@ class PrescriptionController extends Controller
             $photoPath = $request->file('photo')->store('prescriptions', 'public');
         }
 
-        $prescriptionNumber = 'RX-' . str_pad(Prescription::count() + 1, 6, '0', STR_PAD_LEFT);
+        $prescriptionNumber = 'RX-' . str_pad(((int) Prescription::max('id')) + 1, 6, '0', STR_PAD_LEFT);
 
         Prescription::create([
             'prescription_number' => $prescriptionNumber,

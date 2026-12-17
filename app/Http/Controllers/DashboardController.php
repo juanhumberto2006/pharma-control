@@ -67,7 +67,7 @@ class DashboardController extends Controller
             $date = now()->subDays($i)->toDateString();
             $weeklySales[] = [
                 'date' => $date,
-                'label' => now()->subDays($i)->format('D'),
+                'label' => ucfirst(now()->subDays($i)->locale(app()->getLocale())->isoFormat('ddd')),
                 'total' => (float) Sale::whereDate('created_at', $date)
                     ->where('status', 'completada')
                     ->sum('total'),
@@ -91,7 +91,11 @@ class DashboardController extends Controller
             ->whereBetween('sales.created_at', [$monthStart, $today . ' 23:59:59'])
             ->where('sales.status', 'completada')
             ->sum(DB::raw('sale_details.quantity * batches.purchase_price'));
-        $monthProfit = $monthSales - $monthCost;
+        // La ganancia se calcula sin IVA: (subtotal - descuento) - costo de lo vendido
+        $monthNetRevenue = Sale::whereBetween('created_at', [$monthStart, $today . ' 23:59:59'])
+            ->where('status', 'completada')
+            ->sum(DB::raw('subtotal - discount'));
+        $monthProfit = $monthNetRevenue - $monthCost;
 
         return view('dashboard.admin', compact(
             'todaySales', 'todayCount', 'expiredBatches', 'expiringSoon',
@@ -159,8 +163,8 @@ class DashboardController extends Controller
         $today = now()->toDateString();
 
         // Caja actual
-        $currentRegister = CashRegister::where('user_id', auth()->id())
-            ->where('status', 'abierta')
+        $currentRegister = CashRegister::where('usuario_asignado_id', auth()->id())
+            ->where('estado', 'abierta')
             ->first();
 
         // Mis ventas de hoy

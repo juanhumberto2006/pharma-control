@@ -15,7 +15,7 @@ class CashRegisterController extends Controller
             ->orderBy('nombre')
             ->get();
 
-        $usuariosCaja = User::whereIn('role', ['cajero', 'farmaceutico'])
+        $usuariosCaja = User::whereIn('role', ['admin', 'cajero', 'farmaceutico'])
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
@@ -50,20 +50,27 @@ class CashRegisterController extends Controller
 
         $usuario = User::findOrFail($request->usuario_asignado_id);
 
-        if (!in_array($usuario->role, ['cajero', 'farmaceutico'])) {
-            return back()->with('error', 'El usuario debe tener rol de cajero o farmacéutico.');
+        if (!$usuario->is_active) {
+            return back()->with('error', 'El usuario está inactivo.');
         }
 
-        $cajaExistente = CashRegister::where('usuario_asignado_id', $request->usuario_asignado_id)
-            ->where('estado', 'abierta')
+        if ($caja->estado === CashRegister::ESTADO_ABIERTA) {
+            return back()->with('error', 'Cierra la caja antes de cambiar el usuario asignado.');
+        }
+
+        $otraCaja = CashRegister::where('usuario_asignado_id', $usuario->id)
+            ->where('id', '!=', $caja->id)
             ->first();
 
-        if ($cajaExistente) {
-            return back()->with('error', 'El usuario ya tiene una caja abierta asignada.');
+        if ($otraCaja && $otraCaja->estado === CashRegister::ESTADO_ABIERTA) {
+            return back()->with('error', "El usuario ya tiene abierta la caja {$otraCaja->nombre}.");
         }
 
+        // Un usuario solo puede tener una caja asignada: se libera la anterior (cerrada).
+        $otraCaja?->update(['usuario_asignado_id' => null]);
+
         $caja->update([
-            'usuario_asignado_id' => $request->usuario_asignado_id,
+            'usuario_asignado_id' => $usuario->id,
         ]);
 
         return back()->with('success', 'Usuario asignado a la caja.');
@@ -112,13 +119,19 @@ class CashRegisterController extends Controller
 
     public function show(CashRegister $caja)
     {
-        $caja->load(['usuarioAsignado', 'abiertaPor', 'cerradaPor', 'sales' => function ($q) {
-            $q->whereDate('created_at', now()->toDateString())
-              ->where('status', 'completada')
-              ->orderBy('created_at', 'desc');
-        }]);
+        $caja->load(['usuarioAsignado', 'abiertaPor', 'cerradaPor']);
 
-        return view('cash-registers.show', compact('caja'));
+        // Ventas del turno actual (o del último turno si la caja está cerrada)
+        $ventas = $caja->sales()
+            ->with('user')
+            ->when($caja->opened_at, fn ($q) => $q->where('created_at', '>=', $caja->opened_at))
+            ->when($caja->closed_at && !$caja->is_open, fn ($q) => $q->where('created_at', '<=', $caja->closed_at))
+            ->orderByDesc('created_at')
+            ->get();
+
+        $movimientos = $caja->movements()->with('user')->latest('id')->limit(50)->get();
+
+        return view('cash-registers.show', compact('caja', 'ventas', 'movimientos'));
     }
 
     public function destroy(CashRegister $caja)

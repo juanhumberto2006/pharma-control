@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Batch;
+use App\Models\Product;
 use Illuminate\Database\Seeder;
 
 class BatchSeeder extends Seeder
@@ -21,7 +22,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 150,
                 'expiration_date' => $today->copy()->addDays(15)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(10)->toDateString(),
-                'purchase_price' => 8.50,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -34,7 +34,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 280,
                 'expiration_date' => $today->copy()->addMonths(8)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(2)->toDateString(),
-                'purchase_price' => 8.50,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -48,7 +47,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 45,
                 'expiration_date' => $today->copy()->subDays(10)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(14)->toDateString(),
-                'purchase_price' => 12.00,
                 'is_verified' => true,
                 'verified_by' => 3,
                 'verified_at' => now(),
@@ -61,7 +59,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 180,
                 'expiration_date' => $today->copy()->addMonths(12)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(1)->toDateString(),
-                'purchase_price' => 12.00,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -75,7 +72,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 35,
                 'expiration_date' => $today->copy()->addDays(45)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(8)->toDateString(),
-                'purchase_price' => 55.00,
                 'is_verified' => true,
                 'verified_by' => 4,
                 'verified_at' => now(),
@@ -88,7 +84,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 75,
                 'expiration_date' => $today->copy()->addMonths(18)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(1)->toDateString(),
-                'purchase_price' => 55.00,
                 'is_verified' => false,
                 'verified_by' => null,
                 'verified_at' => null,
@@ -102,7 +97,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 220,
                 'expiration_date' => $today->copy()->addMonths(14)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(2)->toDateString(),
-                'purchase_price' => 9.00,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -116,7 +110,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 5,
                 'expiration_date' => $today->copy()->addDays(25)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(11)->toDateString(),
-                'purchase_price' => 7.00,
                 'is_verified' => true,
                 'verified_by' => 3,
                 'verified_at' => now(),
@@ -130,7 +123,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 450,
                 'expiration_date' => $today->copy()->addMonths(24)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(1)->toDateString(),
-                'purchase_price' => 2.50,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -144,7 +136,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 350,
                 'expiration_date' => $today->copy()->addMonths(20)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(2)->toDateString(),
-                'purchase_price' => 3.50,
                 'is_verified' => true,
                 'verified_by' => 4,
                 'verified_at' => now(),
@@ -158,7 +149,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 280,
                 'expiration_date' => $today->copy()->addMonths(16)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(1)->toDateString(),
-                'purchase_price' => 6.00,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -172,7 +162,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 200,
                 'expiration_date' => $today->copy()->addMonths(10)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(3)->toDateString(),
-                'purchase_price' => 4.00,
                 'is_verified' => true,
                 'verified_by' => 3,
                 'verified_at' => now(),
@@ -186,7 +175,6 @@ class BatchSeeder extends Seeder
                 'current_stock' => 180,
                 'expiration_date' => $today->copy()->addMonths(12)->toDateString(),
                 'manufacture_date' => $today->copy()->subMonths(2)->toDateString(),
-                'purchase_price' => 5.50,
                 'is_verified' => true,
                 'verified_by' => 2,
                 'verified_at' => now(),
@@ -194,6 +182,7 @@ class BatchSeeder extends Seeder
         ];
 
         foreach ($batches as $batch) {
+            $batch['purchase_price'] = Product::find($batch['product_id'])?->cost_price ?? 0;
             Batch::create($batch);
         }
     }
