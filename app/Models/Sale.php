@@ -34,6 +34,36 @@ class Sale extends Model
         return $this->hasMany(SaleDetail::class);
     }
 
+    public function cashRegister(): BelongsTo
+    {
+        return $this->belongsTo(CashRegister::class);
+    }
+
+    public function patient(): BelongsTo
+    {
+        return $this->belongsTo(Patient::class, 'patient_id_ref');
+    }
+
+    public function prescription(): BelongsTo
+    {
+        return $this->belongsTo(Prescription::class);
+    }
+
+    /**
+     * Siguiente número de venta consecutivo (VNT-000001, VNT-000002...).
+     * Se basa en el último número emitido, no en el conteo, para no repetir.
+     */
+    public static function nextNumber(): string
+    {
+        $last = static::where('sale_number', 'like', 'VNT-%')
+            ->orderByDesc('id')
+            ->value('sale_number');
+
+        $next = $last ? ((int) substr($last, 4)) + 1 : 1;
+
+        return 'VNT-' . str_pad((string) $next, 6, '0', STR_PAD_LEFT);
+    }
+
     public function getPaymentMethodLabelAttribute(): string
     {
         return match ($this->payment_method) {

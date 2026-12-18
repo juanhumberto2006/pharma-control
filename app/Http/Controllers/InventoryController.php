@@ -76,11 +76,12 @@ class InventoryController extends Controller
             'unit_price' => 'required|numeric|min:0',
             'cost_price' => 'required|numeric|min:0',
             'min_stock' => 'required|integer|min:0',
-            'max_stock' => 'required|integer|min:0',
+            'max_stock' => 'required|integer|gte:min_stock',
             'barcode' => 'nullable|string|unique:products,barcode',
             'requires_prescription' => 'boolean',
         ]);
 
+        $validated['requires_prescription'] = $request->boolean('requires_prescription');
         $validated['is_active'] = true;
         Product::create($validated);
 
@@ -104,11 +105,12 @@ class InventoryController extends Controller
             'unit_price' => 'required|numeric|min:0',
             'cost_price' => 'required|numeric|min:0',
             'min_stock' => 'required|integer|min:0',
-            'max_stock' => 'required|integer|min:0',
+            'max_stock' => 'required|integer|gte:min_stock',
             'barcode' => 'nullable|string|unique:products,barcode,' . $product->id,
             'requires_prescription' => 'boolean',
         ]);
 
+        $validated['requires_prescription'] = $request->boolean('requires_prescription');
         $product->update($validated);
 
         return redirect()->route('inventory.index')->with('success', 'Producto actualizado exitosamente.');

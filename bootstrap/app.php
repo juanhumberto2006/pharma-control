@@ -16,7 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\CheckRole::class,
             'block_expired' => \App\Http\Middleware\BlockExpiredProducts::class,
         ]);
-        $middleware->append(\App\Http\Middleware\SetLocale::class);
+        $middleware->web(append: [\App\Http\Middleware\SetLocale::class]);
+        $middleware->redirectUsersTo('/');
     })
     ->withSchedule(function (Schedule $schedule) {
         $schedule->command('alerts:check-expirations')->dailyAt('06:00');

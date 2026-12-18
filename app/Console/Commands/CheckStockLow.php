@@ -17,14 +17,14 @@ class CheckStockLow extends Command
         $minStock = 10;
 
         $lowStockProducts = Product::where('is_active', true)
-            ->whereRaw('(SELECT SUM(current_stock) FROM batches WHERE product_id = products.id) <= ?', [$minStock])
+            ->whereRaw('(SELECT COALESCE(SUM(current_stock), 0) FROM batches WHERE product_id = products.id AND expiration_date > ?) <= COALESCE(products.min_stock, ?)', [now()->toDateString(), $minStock])
             ->with('category')
             ->get();
 
         if ($lowStockProducts->count() > 0) {
             $this->warn("⚠️  {$lowStockProducts->count()} productos con stock bajo (menos de {$minStock}):");
             foreach ($lowStockProducts as $product) {
-                $totalStock = Batch::where('product_id', $product->id)->sum('current_stock');
+                $totalStock = $product->total_stock;
                 $this->warn("- {$product->name} | Stock total: {$totalStock}");
 
                 Alert::updateOrCreate(

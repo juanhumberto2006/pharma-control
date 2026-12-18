@@ -47,6 +47,7 @@ class InventoryAdjustmentController extends Controller
             DB::beginTransaction();
 
             $batch = null;
+            $validated['batch_id'] = $validated['batch_id'] ?? null;
             if ($validated['batch_id']) {
                 $batch = Batch::findOrFail($validated['batch_id']);
                 $quantityBefore = $batch->current_stock;

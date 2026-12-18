@@ -16,9 +16,6 @@ return new class extends Migration
             $table->integer('stock_reservado')->default(0);
             $table->unique(['product_id', 'batch_id'], 'unique_product_batch');
             $table->timestamps();
-
-            $table->foreign('product_id')->references('id')->on('products');
-            $table->foreign('batch_id')->references('id')->on('batches');
         });
     }
 

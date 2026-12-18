@@ -66,103 +66,120 @@ class CajaPOSController extends Controller
             return redirect()->route('caja.pos')->with('error', 'No tienes una caja abierta.');
         }
 
-        // Debug: ver qué datos llegan
-        // \Log::info('Datos de venta:', $request->all());
+        $items = json_decode((string) $request->input('items'), true);
 
-        $items = json_decode($request->items, true);
-        
-        if (empty($items)) {
+        if (!is_array($items) || empty($items)) {
             return redirect()->route('caja.pos')->with('error', 'No hay productos en el carrito.');
         }
 
-        // Validar datos
         foreach ($items as $item) {
-            if (!isset($item['product_id']) || !isset($item['batch_id']) || !isset($item['quantity'])) {
-                return redirect()->route('caja.pos')->with('error', 'Datos del producto incompletos.');
+            if (
+                !isset($item['product_id'], $item['batch_id'], $item['quantity'])
+                || filter_var($item['quantity'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false
+            ) {
+                return redirect()->route('caja.pos')->with('error', 'Datos del producto incompletos o inválidos.');
             }
         }
 
-        $payment_method = $request->input('payment_method');
-        if (!in_array($payment_method, ['efectivo', 'tarjeta', 'transferencia'])) {
+        $paymentMethod = $request->input('payment_method');
+        if (!in_array($paymentMethod, ['efectivo', 'tarjeta', 'transferencia'], true)) {
             return redirect()->route('caja.pos')->with('error', 'Método de pago inválido.');
         }
 
-        try {
-            DB::beginTransaction();
-
-            $subtotal = 0;
-            $saleDetails = [];
-
-            foreach ($items as $item) {
-                $batch = Batch::findOrFail($item['batch_id']);
-
-                if ($batch->is_expired) {
-                    return back()->with('error', "El lote {$batch->batch_number} del producto {$batch->product->name} está vencido.");
-                }
-
-                if ($batch->current_stock < $item['quantity']) {
-                    return back()->with('error', "Stock insuficiente para {$batch->product->name}.");
-                }
-
-                $product = Product::findOrFail($item['product_id']);
-                $itemSubtotal = $product->unit_price * $item['quantity'];
-                $subtotal += $itemSubtotal;
-
-                $saleDetails[] = [
-                    'product_id' => $product->id,
-                    'batch_id' => $batch->id,
-                    'quantity' => $item['quantity'],
-                    'unit_price' => $product->unit_price,
-                    'subtotal' => $itemSubtotal,
-                ];
-            }
-
-            $discount = $request->input('discount', 0);
-            $tax = round($subtotal * 0.19, 2);
-            $total = $subtotal + $tax - $discount;
-
-            $saleNumber = 'VNT-' . str_pad(Sale::count() + 1, 6, '0', STR_PAD_LEFT);
-
-            $sale = Sale::create([
-                'sale_number' => $saleNumber,
-                'user_id' => auth()->id(),
-                'cash_register_id' => $caja->id,
-                'subtotal' => $subtotal,
-                'tax' => $tax,
-                'discount' => $discount,
-                'total' => $total,
-                'payment_method' => $request->input('payment_method'),
-                'status' => 'completada',
-            ]);
-
-            foreach ($saleDetails as $detail) {
-                $detail['sale_id'] = $sale->id;
-                SaleDetail::create($detail);
-
-                $batch = Batch::find($detail['batch_id']);
-                $previousStock = $batch->current_stock;
-                $batch->decrement('current_stock', $detail['quantity']);
-
-                InventoryMovement::record(
-                    $detail['product_id'],
-                    $detail['batch_id'],
-                    'venta',
-                    $previousStock,
-                    $detail['quantity'],
-                    $batch->fresh()->current_stock,
-                    "Venta {$saleNumber}"
-                );
-            }
-
-            $caja->registrarVenta($sale);
-
-            DB::commit();
-
-            return redirect()->route('caja.pos')->with('success', "Venta {$saleNumber} registrada. Total: $" . number_format($total, 2));
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return back()->with('error', 'Error al procesar la venta: ' . $e->getMessage());
+        $discount = (float) $request->input('discount', 0);
+        if ($discount < 0) {
+            return redirect()->route('caja.pos')->with('error', 'El descuento no puede ser negativo.');
         }
+
+        try {
+            $sale = DB::transaction(function () use ($items, $caja, $paymentMethod, $discount) {
+                $subtotal = 0;
+                $saleDetails = [];
+
+                foreach ($items as $item) {
+                    $quantity = (int) $item['quantity'];
+                    $batch = Batch::with('product')->lockForUpdate()->findOrFail($item['batch_id']);
+
+                    if ((int) $batch->product_id !== (int) $item['product_id']) {
+                        throw new \RuntimeException('El lote seleccionado no corresponde al producto.');
+                    }
+
+                    if ($batch->is_expired) {
+                        throw new \RuntimeException("El lote {$batch->batch_number} del producto {$batch->product->name} está vencido.");
+                    }
+
+                    if ($batch->current_stock < $quantity) {
+                        throw new \RuntimeException("Stock insuficiente para {$batch->product->name} (disponible: {$batch->current_stock}).");
+                    }
+
+                    $product = $batch->product;
+                    if (!$product->is_active) {
+                        throw new \RuntimeException("El producto {$product->name} está inactivo.");
+                    }
+
+                    $itemSubtotal = round($product->unit_price * $quantity, 2);
+                    $subtotal += $itemSubtotal;
+
+                    $saleDetails[] = [
+                        'product_id' => $product->id,
+                        'batch_id' => $batch->id,
+                        'quantity' => $quantity,
+                        'unit_price' => $product->unit_price,
+                        'subtotal' => $itemSubtotal,
+                    ];
+                }
+
+                $tax = round($subtotal * 0.19, 2);
+                if ($discount > $subtotal + $tax) {
+                    throw new \RuntimeException('El descuento no puede ser mayor que el total de la venta.');
+                }
+                $total = $subtotal + $tax - $discount;
+
+                $sale = Sale::create([
+                    'sale_number' => Sale::nextNumber(),
+                    'user_id' => auth()->id(),
+                    'cash_register_id' => $caja->id,
+                    'subtotal' => $subtotal,
+                    'tax' => $tax,
+                    'discount' => $discount,
+                    'total' => $total,
+                    'payment_method' => $paymentMethod,
+                    'status' => 'completada',
+                ]);
+
+                foreach ($saleDetails as $detail) {
+                    $detail['sale_id'] = $sale->id;
+                    SaleDetail::create($detail);
+
+                    $batch = Batch::find($detail['batch_id']);
+                    $previousStock = $batch->current_stock;
+                    $batch->decrement('current_stock', $detail['quantity']);
+
+                    InventoryMovement::record(
+                        $detail['product_id'],
+                        $detail['batch_id'],
+                        'venta',
+                        $previousStock,
+                        $detail['quantity'],
+                        $previousStock - $detail['quantity'],
+                        "Venta {$sale->sale_number}"
+                    );
+                }
+
+                $caja->registrarVenta($sale);
+
+                return $sale;
+            });
+        } catch (\RuntimeException $e) {
+            return redirect()->route('caja.pos')->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->route('caja.pos')->with('error', 'Error al procesar la venta. Intenta nuevamente.');
+        }
+
+        return redirect()->route('caja.pos')
+            ->with('success', "Venta {$sale->sale_number} registrada. Total: $" . number_format((float) $sale->total, 0, ',', '.'))
+            ->with('last_sale_id', $sale->id);
     }
 
     public function misVentas()

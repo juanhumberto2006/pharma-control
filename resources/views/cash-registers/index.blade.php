@@ -175,7 +175,7 @@
             @csrf
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Monto Inicial de Efectivo</label>
-                <input type="number" name="monto_inicial" min="0" step="100" value="0" class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-500 focus:border-green-500" placeholder="0">
+                <input type="number" name="monto_inicial" min="0" step="any" value="0" class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-green-500 focus:border-green-500" placeholder="0">
                 <p class="text-xs text-gray-500 mt-1">Cantidad de dinero en efectivo para iniciar la caja</p>
             </div>
             <div class="flex gap-3 mt-6">
@@ -213,7 +213,7 @@
             @csrf
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Conteo de Efectivo Real</label>
-                <input type="number" name="conteo_efectivo_cierre" min="0" step="100" required class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 focus:border-red-500" placeholder="Ingrese la cantidad contada">
+                <input type="number" name="conteo_efectivo_cierre" min="0" step="any" required class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-500 focus:border-red-500" placeholder="Ingrese la cantidad contada">
             </div>
             <div class="mt-4">
                 <label class="block text-sm font-medium text-gray-700 mb-1">Observaciones (opcional)</label>

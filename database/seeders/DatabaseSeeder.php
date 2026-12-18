@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             ProductSeeder::class,
             BatchSeeder::class,
             SaleSeeder::class,
+            CashRegisterSeeder::class,
         ]);
     }
 }

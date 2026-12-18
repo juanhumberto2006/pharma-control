@@ -54,6 +54,13 @@ class UserController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        $validated['is_active'] = $request->boolean('is_active');
+        if ($user->id === auth()->id()) {
+            // Evita que el administrador se bloquee a sí mismo.
+            $validated['is_active'] = true;
+            $validated['role'] = $user->role;
+        }
+
         if ($request->filled('password')) {
             $request->validate(['password' => 'string|min:8|confirmed']);
             $validated['password'] = Hash::make($request->password);

@@ -67,7 +67,8 @@ class PurchaseOrderController extends Controller
             DB::beginTransaction();
 
             $subtotal = 0;
-            $poNumber = 'OC-' . str_pad(PurchaseOrder::count() + 1, 6, '0', STR_PAD_LEFT);
+            $lastId = (int) PurchaseOrder::max('id');
+            $poNumber = 'OC-' . str_pad($lastId + 1, 6, '0', STR_PAD_LEFT);
 
             foreach ($validated['items'] as $item) {
                 $subtotal += $item['quantity'] * $item['unit_cost'];
@@ -133,7 +134,7 @@ class PurchaseOrderController extends Controller
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|exists:purchase_order_items,id',
             'items.*.received_quantity' => 'required|integer|min:0',
-            'items.*.batch_number' => 'required|string',
+            'items.*.batch_number' => 'required|string|max:255|distinct|unique:batches,batch_number',
             'items.*.expiration_date' => 'required|date|after:today',
             'items.*.manufacture_date' => 'nullable|date|before:today',
         ]);
@@ -142,7 +143,7 @@ class PurchaseOrderController extends Controller
             DB::beginTransaction();
 
             foreach ($validated['items'] as $itemData) {
-                $item = PurchaseOrderItem::findOrFail($itemData['item_id']);
+                $item = $purchaseOrder->items()->findOrFail($itemData['item_id']);
                 $receivedQty = (int) $itemData['received_quantity'];
 
                 if ($receivedQty <= 0) continue;
